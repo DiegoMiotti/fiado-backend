@@ -1,0 +1,33 @@
+import { ApiError } from './errors.js';
+
+function number(env, key, fallback, min, max) {
+  const value = Number(env[key] ?? fallback);
+  if (!Number.isInteger(value) || value < min || value > max) throw new Error(`Configuración inválida: ${key}`);
+  return value;
+}
+export function loadConfig(env = process.env) {
+  const provider = env.AI_PROVIDER || 'deepseek';
+  if (!['deepseek', 'compatible'].includes(provider)) throw new Error('AI_PROVIDER inválido');
+  const baseUrl = new URL(env.AI_BASE_URL || 'https://api.deepseek.com');
+  if (baseUrl.protocol !== 'https:' || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) throw new Error('AI_BASE_URL debe ser HTTPS sin credenciales ni query');
+  let tokens;
+  try { tokens = JSON.parse(env.APP_TOKENS_JSON || '{}'); } catch { throw new Error('APP_TOKENS_JSON inválido'); }
+  if (!tokens || Array.isArray(tokens) || typeof tokens !== 'object' || !Object.keys(tokens).length || Object.entries(tokens).some(([id, hash]) => !/^[a-z0-9_-]{1,40}$/.test(id) || typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash))) throw new Error('Configurar hashes SHA-256 válidos en APP_TOKENS_JSON');
+  const redisUrl = env.UPSTASH_REDIS_REST_URL || '';
+  const redisToken = env.UPSTASH_REDIS_REST_TOKEN || '';
+  if (Boolean(redisUrl) !== Boolean(redisToken)) throw new Error('Configurar ambas variables de Redis');
+  if (redisUrl && new URL(redisUrl).protocol !== 'https:') throw new Error('Redis REST debe usar HTTPS');
+  const production = env.NODE_ENV === 'production' || Boolean(env.VERCEL);
+  if (production && !redisUrl) throw new Error('Redis es obligatorio en producción para cuotas persistentes');
+  return {
+    provider, baseUrl: baseUrl.href.replace(/\/$/, ''), tokens,
+    apiKey: env.AI_API_KEY || '', model: env.AI_MODEL || 'deepseek-flash',
+    vision: env.AI_VISION_ENABLED === 'true', production, redisUrl, redisToken,
+    timeout: number(env, 'AI_TIMEOUT_MS', 45000, 1000, 50000),
+    monthlyLimit: number(env, 'MONTHLY_REQUEST_LIMIT', 20, 1, 1000),
+    minuteLimit: number(env, 'MINUTE_REQUEST_LIMIT', 3, 1, 60),
+  };
+}
+export function ensureAi(config) {
+  if (!config.apiKey) throw new ApiError(503, 'AI_NOT_CONFIGURED', 'Falta configurar la clave de IA en el servidor.');
+}

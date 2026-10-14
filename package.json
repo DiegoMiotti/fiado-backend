@@ -1,0 +1,15 @@
+{
+  "name": "fiado-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "API privada de lectura de fiados manuscritos para Fiado Android",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "test": "node --test",
+    "check": "node scripts/check.js",
+    "token": "node scripts/token.js"
+  }
+}
