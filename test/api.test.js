@@ -109,3 +109,15 @@ test('Proveedor: truncamiento, HTTP, JSON inválido y timeout', async () => {
     [async () => { throw new DOMException('timeout', 'TimeoutError'); }, 'AI_TIMEOUT'],
   ]) await assert.rejects(createProvider(config(), fakeFetch).extract({ text: 'x' }), e => e.code === code);
 });
+
+test('Proveedor: distingue clave, saldo y configuración sin filtrar el cuerpo', async () => {
+  for (const [status, code] of [[400, 'AI_REQUEST_REJECTED'], [401, 'AI_AUTH_FAILED'], [402, 'AI_INSUFFICIENT_BALANCE'], [403, 'AI_ACCESS_DENIED'], [404, 'AI_ENDPOINT_NOT_FOUND'], [422, 'AI_REQUEST_REJECTED'], [500, 'AI_UNAVAILABLE']]) {
+    const provider = createProvider(config(), async () => new Response('SECRET_KEY contenido privado', { status }));
+    await assert.rejects(provider.extract({ text: 'x' }), error => {
+      assert.equal(error.code, code);
+      assert.match(error.message, new RegExp(String(status)));
+      assert.doesNotMatch(error.message, /SECRET_KEY|contenido privado/);
+      return true;
+    });
+  }
+});
