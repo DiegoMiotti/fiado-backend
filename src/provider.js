@@ -14,7 +14,21 @@ export function createProvider(config, fetchImpl = fetch) {
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
           body: JSON.stringify({ model: config.model, messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content }], response_format: { type: 'json_object' }, max_tokens: 6000, stream: false }),
         });
-        if (!response.ok) throw new ApiError(response.status === 429 ? 503 : 502, 'AI_UNAVAILABLE', 'El proveedor de IA no pudo procesar la solicitud.');
+        if (!response.ok) {
+          // Mensajes controlados: nunca reenviar el cuerpo del proveedor, que
+          // puede incluir contenido de la hoja o información sensible.
+          const errors = {
+            400: ['AI_REQUEST_REJECTED', 'El proveedor rechazó la solicitud (HTTP 400). Revisar modelo y parámetros de la API.'],
+            401: ['AI_AUTH_FAILED', 'El proveedor rechazó la clave de IA (HTTP 401). Revisar AI_API_KEY en Vercel.'],
+            402: ['AI_INSUFFICIENT_BALANCE', 'El proveedor informó saldo insuficiente (HTTP 402). Revisar el saldo de la cuenta de API.'],
+            403: ['AI_ACCESS_DENIED', 'El proveedor denegó el acceso (HTTP 403). Revisar permisos de la cuenta y del modelo.'],
+            404: ['AI_ENDPOINT_NOT_FOUND', 'El proveedor no encontró el recurso (HTTP 404). Revisar AI_BASE_URL y AI_MODEL.'],
+            422: ['AI_REQUEST_REJECTED', 'El proveedor rechazó los parámetros (HTTP 422). Revisar modelo y parámetros de la API.'],
+            429: ['AI_UNAVAILABLE', 'El proveedor alcanzó su límite de solicitudes (HTTP 429). Esperar antes de reintentar.'],
+          };
+          const [code, message] = errors[response.status] || ['AI_UNAVAILABLE', `El proveedor de IA no pudo procesar la solicitud (HTTP ${response.status}).`];
+          throw new ApiError([402, 429, 503].includes(response.status) ? 503 : 502, code, message);
+        }
         const raw = await response.json();
         const choice = raw.choices?.[0];
         if (choice?.finish_reason !== 'stop' || typeof choice.message?.content !== 'string') throw new ApiError(502, 'AI_INVALID_RESPONSE', 'La lectura quedó incompleta. Intentá con una foto más pequeña.');
