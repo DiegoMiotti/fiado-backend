@@ -134,28 +134,45 @@
                         }
                       }
                     }
+                  },
+                  "audio": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "mimeType",
+                      "base64"
+                    ],
+                    "properties": {
+                      "mimeType": {
+                        "type": "string",
+                        "enum": [
+                          "audio/mp4"
+                        ]
+                      },
+                      "base64": {
+                        "type": "string",
+                        "format": "byte",
+                        "maxLength": 2666668
+                      }
+                    },
+                    "description": "Audio original AAC/MP4 de hasta 2.000.000 bytes"
                   }
                 },
                 "oneOf": [
                   {
                     "required": [
                       "image"
-                    ],
-                    "not": {
-                      "required": [
-                        "text"
-                      ]
-                    }
+                    ]
+                  },
+                  {
+                    "required": [
+                      "audio"
+                    ]
                   },
                   {
                     "required": [
                       "text"
-                    ],
-                    "not": {
-                      "required": [
-                        "image"
-                      ]
-                    }
+                    ]
                   }
                 ]
               }

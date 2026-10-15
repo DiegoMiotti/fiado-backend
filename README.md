@@ -89,3 +89,7 @@ npm test
 - https://vercel.com/docs/functions/runtimes/node-js
 - https://vercel.com/docs/functions/limitations
 - https://upstash.com/docs/redis/features/restapi
+# Variante con audio
+
+Esta rama agrega [audio original interpretado por IA](docs/AUDIO.md), conservando las consultas por foto y texto.
+

@@ -1,9 +1,11 @@
 import { ApiError } from './errors.js';
 import { SYSTEM_PROMPT } from './prompt.js';
+import { createAudioProvider } from './audio-provider.js';
 
 export function createProvider(config, fetchImpl = fetch) {
   return {
     async extract(input) {
+      if (input.audio) return createAudioProvider(config, fetchImpl).extract(input);
       const content = input.image ? [
         { type: 'text', text: 'Transcribí esta hoja de fiados al formato JSON solicitado.' },
         { type: 'image_url', image_url: { url: `data:${input.image.mimeType};base64,${input.image.base64}`, detail: 'high' } },

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from './errors.js';
 import { authenticate } from './auth.js';
-import { ensureAi } from './config.js';
+import { ensureAi, ensureAudio } from './config.js';
 import { validateRequest, MAX_BODY } from './validation.js';
 import { buildResult } from './result.js';
 import { createProvider } from './provider.js';
@@ -46,7 +46,7 @@ export function createHandler(config, { provider = createProvider(config), reser
       const id = authenticate(req.headers.authorization, config.tokens);
       if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Enviar application/json.');
       const input = validateRequest(await readBody(req));
-      ensureAi(config);
+      if (input.audio) ensureAudio(config); else ensureAi(config);
       if (input.image && !config.vision) throw new ApiError(503, 'VISION_DISABLED', 'Configurar un modelo con visión antes de procesar fotos.');
       await reserve(id);
       const data = await provider.extract(input);
