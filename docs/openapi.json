@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Fiado Backend",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "servers": [
     {
@@ -22,7 +22,7 @@
       "get": {
         "responses": {
           "200": {
-            "description": "Configuración cargada"
+            "description": "Configuración cargada: status, version, commit (SHA o null), capabilities y audio_configured; no verifica conectividad externa"
           },
           "503": {
             "description": "Error; no autocompletar",
@@ -134,28 +134,45 @@
                         }
                       }
                     }
+                  },
+                  "audio": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "mimeType",
+                      "base64"
+                    ],
+                    "properties": {
+                      "mimeType": {
+                        "type": "string",
+                        "enum": [
+                          "audio/mp4"
+                        ]
+                      },
+                      "base64": {
+                        "type": "string",
+                        "format": "byte",
+                        "maxLength": 2666668
+                      }
+                    },
+                    "description": "Audio original AAC/MP4 de hasta 2.000.000 bytes"
                   }
                 },
                 "oneOf": [
                   {
                     "required": [
                       "image"
-                    ],
-                    "not": {
-                      "required": [
-                        "text"
-                      ]
-                    }
+                    ]
+                  },
+                  {
+                    "required": [
+                      "audio"
+                    ]
                   },
                   {
                     "required": [
                       "text"
-                    ],
-                    "not": {
-                      "required": [
-                        "image"
-                      ]
-                    }
+                    ]
                   }
                 ]
               }

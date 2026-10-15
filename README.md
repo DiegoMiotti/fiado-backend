@@ -81,7 +81,7 @@ npm run check
 npm test
 ```
 
-16 pruebas cubren solicitudes HTTP, autenticación, validación, lectura incompleta, importes dudosos, pagos/saldos, homónimos, cuotas compartidas, fallos de Redis y proveedor, y configuración de producción. CI ejecuta los mismos controles.
+28 pruebas cubren solicitudes HTTP, autenticación, validación, lectura incompleta, importes dudosos, pagos/saldos, homónimos, cuotas compartidas, fallos de Redis y proveedor, y configuración de producción. CI ejecuta los mismos controles.
 
 ## Fuentes técnicas
 
@@ -89,3 +89,11 @@ npm test
 - https://vercel.com/docs/functions/runtimes/node-js
 - https://vercel.com/docs/functions/limitations
 - https://upstash.com/docs/redis/features/restapi
+# Variante con audio
+
+Esta rama agrega [audio original interpretado por IA](docs/AUDIO.md), conservando las consultas por foto y texto.
+
+
+## Cuenta por audio (0.2.0)
+
+El endpoint admite también el audio original AAC/MP4 de Android. Ver [audio y configuración](docs/AUDIO.md) y [diagnóstico/despliegue](docs/DIAGNOSTICO_AUDIO.md). Gemini recibe los mismos bytes con MIME audio/m4a, sin transcripción intermedia. Health ahora muestra capacidades, configuración de audio y commit para identificar el deployment. Los campos anteriores status/version se conservan.

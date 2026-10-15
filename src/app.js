@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from './errors.js';
 import { authenticate } from './auth.js';
-import { ensureAi } from './config.js';
+import { ensureAi, ensureAudio } from './config.js';
 import { validateRequest, MAX_BODY } from './validation.js';
 import { buildResult } from './result.js';
 import { createProvider } from './provider.js';
@@ -39,14 +39,18 @@ export function createHandler(config, { provider = createProvider(config), reser
       const path = new URL(req.url, 'http://localhost').pathname;
       if (path === '/api/health') {
         if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'Método no permitido.'); }
-        return send(200, { status: 'ok', version: '0.1.0' });
+        return send(200, {
+          status: 'ok', version: '0.2.0', commit: config.revision,
+          capabilities: { image: true, text: true, audio: true },
+          audio_configured: Boolean(config.audioKey && /^[a-zA-Z0-9._-]{1,120}$/.test(config.audioModel || '')),
+        });
       }
       if (path !== '/api/v1/readings') throw new ApiError(404, 'NOT_FOUND', 'Ruta inexistente.');
       if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'Método no permitido.'); }
       const id = authenticate(req.headers.authorization, config.tokens);
       if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Enviar application/json.');
       const input = validateRequest(await readBody(req));
-      ensureAi(config);
+      if (input.audio) ensureAudio(config); else ensureAi(config);
       if (input.image && !config.vision) throw new ApiError(503, 'VISION_DISABLED', 'Configurar un modelo con visión antes de procesar fotos.');
       await reserve(id);
       const data = await provider.extract(input);

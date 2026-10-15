@@ -19,7 +19,11 @@ export function loadConfig(env = process.env) {
   if (redisUrl && new URL(redisUrl).protocol !== 'https:') throw new Error('Redis REST debe usar HTTPS');
   const production = env.NODE_ENV === 'production' || Boolean(env.VERCEL);
   if (production && !redisUrl) throw new Error('Redis es obligatorio en producción para cuotas persistentes');
+  const revision = env.VERCEL_GIT_COMMIT_SHA || env.APP_COMMIT_SHA || '';
   return {
+    revision: /^[a-f0-9]{40}$/.test(revision) ? revision : null,
+    audioKey: env.AUDIO_API_KEY || (baseUrl.hostname === 'generativelanguage.googleapis.com' ? env.AI_API_KEY || '' : ''),
+    audioModel: env.AUDIO_MODEL || (baseUrl.hostname === 'generativelanguage.googleapis.com' ? env.AI_MODEL || '' : ''),
     provider, baseUrl: baseUrl.href.replace(/\/$/, ''), tokens,
     apiKey: env.AI_API_KEY || '', model: env.AI_MODEL || 'deepseek-flash',
     vision: env.AI_VISION_ENABLED === 'true', production, redisUrl, redisToken,
@@ -30,4 +34,8 @@ export function loadConfig(env = process.env) {
 }
 export function ensureAi(config) {
   if (!config.apiKey) throw new ApiError(503, 'AI_NOT_CONFIGURED', 'Falta configurar la clave de IA en el servidor.');
+}
+export function ensureAudio(config) {
+  if (!config.audioKey || !/^[a-zA-Z0-9._-]{1,120}$/.test(config.audioModel || ''))
+    throw new ApiError(503, 'AUDIO_NOT_CONFIGURED', 'Configurar AUDIO_API_KEY y AUDIO_MODEL de Gemini para procesar audio.');
 }

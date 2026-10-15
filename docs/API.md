@@ -1,10 +1,10 @@
 # Contrato v1
 
-`GET /api/health`: respuesta `200 {"status":"ok","version":"0.1.0"}` cuando la configuración puede cargarse.
+`GET /api/health`: respuesta `200 {"status":"ok","version":"0.2.0"}` cuando la configuración puede cargarse.
 
 `POST /api/v1/readings`: `Content-Type: application/json`, `Authorization: Bearer <token del teléfono>`.
 
-Enviar exactamente uno de `image` o `text`:
+Enviar exactamente uno de `image`, `audio` o `text`:
 
 ```json
 {
@@ -70,3 +70,9 @@ La app debe mostrar una revisión aun con `cliente_requiere_revision=false` y op
 | 504 | AI_TIMEOUT | No completar campos; revisar antes de reintentar |
 
 Los errores de configuración del entrypoint Vercel pueden no incluir `request_id`. No reintentar en bucle: cada intento reservado puede contar en la cuota.
+
+## Audio y health 0.2.0
+
+Audio: `{"audio":{"mimeType":"audio/mp4","base64":"<grabación AAC/MP4>"},"clients":[]}`. Máximo 2 MB decodificados; no combinar con image/text. La salida es el mismo esquema de lecturas. `503 AUDIO_NOT_CONFIGURED` ocurre antes de reservar cuota. Ver [AUDIO.md](AUDIO.md).
+
+Health conserva status/version y añade commit (SHA o null), capabilities {image,text,audio} y audio_configured (booleano). No consulta servicios externos ni muestra claves; configurado no equivale a permisos/cuota verificados.
