@@ -39,7 +39,11 @@ export function createHandler(config, { provider = createProvider(config), reser
       const path = new URL(req.url, 'http://localhost').pathname;
       if (path === '/api/health') {
         if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'Método no permitido.'); }
-        return send(200, { status: 'ok', version: '0.1.0' });
+        return send(200, {
+          status: 'ok', version: '0.2.0', commit: config.revision,
+          capabilities: { image: true, text: true, audio: true },
+          audio_configured: Boolean(config.audioKey && /^[a-zA-Z0-9._-]{1,120}$/.test(config.audioModel || '')),
+        });
       }
       if (path !== '/api/v1/readings') throw new ApiError(404, 'NOT_FOUND', 'Ruta inexistente.');
       if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'Método no permitido.'); }

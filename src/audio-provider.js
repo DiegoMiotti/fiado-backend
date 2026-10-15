@@ -15,15 +15,25 @@ export function createAudioProvider(config, fetchImpl = fetch) {
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
             contents: [{ role: 'user', parts: [
               { text: 'Escuchá esta cuenta y devolvé los movimientos con su importe y detalle en el JSON solicitado.' },
-              { inlineData: { mimeType: input.audio.mimeType, data: input.audio.base64 } },
+              // Android graba AAC en M4A/MP4. Gemini documenta audio/m4a.
+              // Solo normalizamos el MIME; los bytes originales no se convierten.
+              { inlineData: { mimeType: 'audio/m4a', data: input.audio.base64 } },
             ] }],
             generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 6000 },
           }),
         });
         if (!response.ok) {
-          const code = response.status === 401 || response.status === 403 ? 'AI_AUTH_FAILED'
-            : [400, 404, 422].includes(response.status) ? 'AI_REQUEST_REJECTED' : 'AI_UNAVAILABLE';
-          throw new ApiError(response.status === 429 ? 503 : 502, code, 'El proveedor de audio no pudo procesar la solicitud.');
+          const errors = {
+            400: ['AI_REQUEST_REJECTED', 'Gemini rechazó el audio o los parámetros (HTTP 400). Revisar el modelo de audio y el archivo M4A.'],
+            401: ['AI_AUTH_FAILED', 'Gemini rechazó la clave de audio (HTTP 401). Revisar AUDIO_API_KEY o su configuración AI_* heredada.'],
+            402: ['AI_INSUFFICIENT_BALANCE', 'Gemini informó saldo insuficiente (HTTP 402).'],
+            403: ['AI_ACCESS_DENIED', 'Gemini denegó acceso al audio (HTTP 403). Revisar permisos y restricciones de la clave.'],
+            404: ['AI_REQUEST_REJECTED', 'Gemini no encontró el modelo de audio (HTTP 404). Revisar AUDIO_MODEL.'],
+            422: ['AI_REQUEST_REJECTED', 'Gemini rechazó los parámetros de audio (HTTP 422).'],
+            429: ['AI_UNAVAILABLE', 'Gemini alcanzó su cuota o límite de solicitudes (HTTP 429).'],
+          };
+          const [code, message] = errors[response.status] || ['AI_UNAVAILABLE', `Gemini no pudo procesar el audio (HTTP ${response.status}).`];
+          throw new ApiError([402, 429, 503].includes(response.status) ? 503 : 502, code, message);
         }
         const raw = await response.json();
         const candidate = raw.candidates?.[0];

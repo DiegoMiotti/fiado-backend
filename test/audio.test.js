@@ -43,7 +43,8 @@ test('Proveedor Gemini recibe los mismos bytes de audio; no recibe agenda ni tra
   });
   assert.deepEqual(await provider.extract({ audio, clients: [{ id: 'secret', name: 'Private' }] }), data);
   const inline = payload.contents[0].parts[1].inlineData;
-  assert.deepEqual(inline, { mimeType: 'audio/mp4', data: audio.base64 });
+  assert.deepEqual(inline, { mimeType: 'audio/m4a', data: audio.base64 });
+  assert.deepEqual(Buffer.from(inline.data, 'base64'), Buffer.from(audio.base64, 'base64'));
   assert.doesNotMatch(JSON.stringify(payload), /Private|secret|Transcripción a estructurar/);
   assert.equal(payload.generationConfig.responseMimeType, 'application/json');
 });
@@ -85,4 +86,110 @@ test('HTTP: audio obtiene cargos con detalle y total 4300; sin configuración no
   });
   assert.equal(unavailable.status, 503);
   assert.equal((await unavailable.json()).error.code, 'AUDIO_NOT_CONFIGURED');
+});
+
+test('HTTP integrado: payload Android pasa validación, cuota, Gemini nativo y cálculo', async t => {
+  let reservations = 0;
+  let upstreamCalls = 0;
+  const config = cfg({ AI_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    AUDIO_API_KEY: '', AUDIO_MODEL: '', AI_API_KEY: 'inherited-key', AI_MODEL: 'gemini-3.5-flash-lite' });
+  const provider = createProvider(config, async (url, options) => {
+    upstreamCalls++;
+    assert.equal(reservations, 1);
+    assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
+    assert.equal(options.headers['x-goog-api-key'], 'inherited-key');
+    assert.doesNotMatch(url, /inherited-key/);
+    const payload = JSON.parse(options.body);
+    assert.deepEqual(payload.contents[0].parts[1].inlineData, { mimeType: 'audio/m4a', data: audio.base64 });
+    assert.equal(payload.generationConfig.responseMimeType, 'application/json');
+    return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [
+      { thought: true, text: 'no usar razonamiento como resultado' }, { text: JSON.stringify(data) },
+    ] } }] });
+  });
+  const server = createServer(createHandler(config, { reserve: async () => reservations++, provider }));
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(() => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }));
+  const url = `http://127.0.0.1:${server.address().port}/api/v1/readings`;
+  const request = (body, auth = token) => fetch(url, { method: 'POST', headers: {
+    Authorization: `Bearer ${auth}`, 'Content-Type': 'application/json',
+  }, body: JSON.stringify(body) });
+  assert.equal((await request({ audio, clients: [] }, 'b'.repeat(43))).status, 401);
+  assert.equal((await request({ audio: { ...audio, mimeType: 'audio/wav' } })).status, 400);
+  assert.equal(reservations, 0); assert.equal(upstreamCalls, 0);
+  const response = await request({ audio, clients: [] });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.clientes[0].total_calculado, 4300);
+  assert.equal(result.requiere_confirmacion, true);
+  assert.equal(upstreamCalls, 1);
+});
+
+test('Audio conserva cuotas: cuota denegada no llama al proveedor', async t => {
+  const config = cfg();
+  const reserve = (await import('../src/quota.js')).createQuota({ ...config, monthlyLimit: 1 });
+  await reserve('other-device');
+  const server = createServer(createHandler(config, { reserve, provider: { extract: async () => assert.fail('No llamar Gemini') } }));
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(() => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/readings`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ audio, clients: [] }),
+  });
+  assert.equal(response.status, 429);
+  assert.equal((await response.json()).error.code, 'MONTHLY_LIMIT');
+});
+
+test('Fotos y texto siguen usando Chat Completions, incluso sin audio configurado', async () => {
+  const config = cfg({ AUDIO_API_KEY: '', AUDIO_MODEL: '', AI_API_KEY: 'photo-key' });
+  const calls = [];
+  const provider = createProvider(config, async (url, options) => {
+    calls.push({ url, body: JSON.parse(options.body) });
+    assert.equal(options.headers.Authorization, 'Bearer photo-key');
+    return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(data) } }] });
+  });
+  await provider.extract({ image: { mimeType: 'image/jpeg', base64: '/9j/' } });
+  await provider.extract({ text: 'Leo 4300' });
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(call => call.url.endsWith('/chat/completions')));
+  assert.equal(calls[0].body.messages[1].content[1].image_url.url, 'data:image/jpeg;base64,/9j/');
+});
+
+test('Audio: status upstream específicos y respuestas bloqueadas no filtran secretos', async () => {
+  for (const [status, code] of [[400, 'AI_REQUEST_REJECTED'], [402, 'AI_INSUFFICIENT_BALANCE'],
+    [403, 'AI_ACCESS_DENIED'], [404, 'AI_REQUEST_REJECTED'], [422, 'AI_REQUEST_REJECTED'], [500, 'AI_UNAVAILABLE']]) {
+    await assert.rejects(createProvider(cfg(), async () => new Response('SECRET_AUDIO SECRET_KEY', { status })).extract({ audio }), error => {
+      assert.equal(error.code, code);
+      assert.match(error.message, new RegExp(String(status)));
+      assert.doesNotMatch(error.message, /SECRET/);
+      return true;
+    });
+  }
+  for (const response of [{ promptFeedback: { blockReason: 'SAFETY' } },
+    { candidates: [{ finishReason: 'SAFETY' }] },
+    { candidates: [{ finishReason: 'STOP', content: { parts: [{ thought: true, text: '{}' }] } }] }]) {
+    await assert.rejects(createProvider(cfg(), async () => Response.json(response)).extract({ audio }), e => e.code === 'AI_INVALID_RESPONSE');
+  }
+});
+
+test('Health identifica capacidades y commit sin mostrar credenciales ni consultar servicios', async t => {
+  const revision = 'a'.repeat(40);
+  const config = cfg({ VERCEL_GIT_COMMIT_SHA: revision, AI_API_KEY: 'SECRET_AI' });
+  const server = createServer(createHandler(config, {
+    reserve: async () => assert.fail('Health no reserva cuota'), provider: { extract: async () => assert.fail('Health no consulta IA') },
+  }));
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(() => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/health`);
+  const raw = await response.text();
+  const result = JSON.parse(raw);
+  assert.equal(result.version, '0.2.0'); assert.equal(result.commit, revision);
+  assert.equal(result.capabilities.audio, true); assert.equal(result.audio_configured, true);
+  assert.doesNotMatch(raw, /fake-audio-key|SECRET_AI|test-model/);
+  assert.equal(cfg({ APP_COMMIT_SHA: 'invalid' }).revision, null);
+});
+
+test('Audio: overrides explícitos y modelos inválidos se validan sin llamadas externas', async () => {
+  const config = cfg({ AI_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    AI_API_KEY: 'photo-key', AI_MODEL: 'photo-model', AUDIO_API_KEY: 'audio-key', AUDIO_MODEL: 'audio-model' });
+  assert.equal(config.audioKey, 'audio-key'); assert.equal(config.audioModel, 'audio-model');
+  await assert.rejects(createProvider(cfg({ AUDIO_MODEL: '../bad' }), async () => assert.fail('Sin llamada')).extract({ audio }), e => e.code === 'AUDIO_NOT_CONFIGURED');
 });

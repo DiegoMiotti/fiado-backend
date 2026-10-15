@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Fiado Backend",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "servers": [
     {
@@ -22,7 +22,7 @@
       "get": {
         "responses": {
           "200": {
-            "description": "Configuración cargada"
+            "description": "Configuración cargada: status, version, commit (SHA o null), capabilities y audio_configured; no verifica conectividad externa"
           },
           "503": {
             "description": "Error; no autocompletar",

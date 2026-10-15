@@ -19,7 +19,9 @@ export function loadConfig(env = process.env) {
   if (redisUrl && new URL(redisUrl).protocol !== 'https:') throw new Error('Redis REST debe usar HTTPS');
   const production = env.NODE_ENV === 'production' || Boolean(env.VERCEL);
   if (production && !redisUrl) throw new Error('Redis es obligatorio en producción para cuotas persistentes');
+  const revision = env.VERCEL_GIT_COMMIT_SHA || env.APP_COMMIT_SHA || '';
   return {
+    revision: /^[a-f0-9]{40}$/.test(revision) ? revision : null,
     audioKey: env.AUDIO_API_KEY || (baseUrl.hostname === 'generativelanguage.googleapis.com' ? env.AI_API_KEY || '' : ''),
     audioModel: env.AUDIO_MODEL || (baseUrl.hostname === 'generativelanguage.googleapis.com' ? env.AI_MODEL || '' : ''),
     provider, baseUrl: baseUrl.href.replace(/\/$/, ''), tokens,
