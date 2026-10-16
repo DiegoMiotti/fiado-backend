@@ -49,7 +49,7 @@ La variable `FIADO_DEVICE_TOKEN` en el ejemplo es la credencial del teléfono, n
 4. Desplegar y verificar `/api/health`. Un health correcto comprueba que carga la configuración; no comprueba conectividad ni saldo del proveedor/Redis. Probar una lectura autorizada antes de usarla.
 5. Configurar la URL HTTPS en Android. Si Vercel tiene Deployment Protection habilitado para ese entorno, resolver el acceso antes de conectar la app; el token de Fiado no sustituye esa protección.
 
-El límite es global: por defecto 20 intentos de lectura al mes entre ambos teléfonos, con 3 por minuto por credencial. El mes usa la zona de Buenos Aires. Redis reserva ambas cuotas de forma atómica entre instancias de Vercel. Si Redis falla, no se llama a IA. Los intentos ya reservados cuentan aunque el proveedor falle, porque un timeout puede haber generado consumo. Los rechazos de autenticación o validación no consumen cuota.
+El límite es global: por defecto 150 intentos de lectura al mes entre ambos teléfonos, con 3 por minuto por credencial. El mes usa la zona de Buenos Aires. Redis reserva ambas cuotas de forma atómica entre instancias de Vercel. Si Redis falla, no se llama a IA. Los intentos ya reservados cuentan aunque el proveedor falle, porque un timeout puede haber generado consumo. Los rechazos de autenticación o validación no consumen cuota.
 
 En desarrollo sin Redis, las cuotas quedan en memoria y se reinician con el proceso. **Producción exige Redis**. La cuota limita solicitudes, no un importe exacto en dinero: configurar también controles de gasto en el proveedor si están disponibles. No hay reintentos automáticos ni fallback a otro proveedor que duplique consumo.
 

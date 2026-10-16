@@ -28,7 +28,7 @@ export function loadConfig(env = process.env) {
     apiKey: env.AI_API_KEY || '', model: env.AI_MODEL || 'deepseek-flash',
     vision: env.AI_VISION_ENABLED === 'true', production, redisUrl, redisToken,
     timeout: number(env, 'AI_TIMEOUT_MS', 45000, 1000, 50000),
-    monthlyLimit: number(env, 'MONTHLY_REQUEST_LIMIT', 20, 1, 1000),
+    monthlyLimit: number(env, 'MONTHLY_REQUEST_LIMIT', 150, 1, 1000),
     minuteLimit: number(env, 'MINUTE_REQUEST_LIMIT', 3, 1, 60),
   };
 }
