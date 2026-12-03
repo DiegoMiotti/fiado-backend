@@ -14,7 +14,7 @@ Configurar `AUDIO_API_KEY` y `AUDIO_MODEL` en el servidor; elegir un modelo habi
 
 Si `AI_BASE_URL` ya usa el dominio oficial `generativelanguage.googleapis.com`, se pueden reutilizar `AI_API_KEY` y `AI_MODEL` omitiendo las variables `AUDIO_*`, siempre que el modelo acepte audio. Las claves de otros proveedores no se reutilizan.
 
-Ejemplo hablado: «Leo me debe 4000 de la cerveza más 300 de las salchichas». Se esperan dos cargos para Leo, con detalles «cerveza» y «salchichas» y total calculado 4300. Un importe ambiguo debe volver nulo con revisión y advertencia, sin completar cifras.
+Ejemplo hablado: «Demo A me debe 4000 de la cerveza más 300 de las salchichas». Se esperan dos cargos para Demo A, con detalles «cerveza» y «salchichas» y total calculado 4300. Un importe ambiguo debe volver nulo con revisión y advertencia, sin completar cifras.
 
 Validación local: `node --test` y `npm run check`. Las pruebas usan un proveedor simulado; no verifican la interpretación de una grabación real. El despliegue y la prueba real requieren configurar las variables y un token de teléfono autorizado.
 

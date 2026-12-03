@@ -9,7 +9,7 @@ Enviar exactamente uno de `image`, `audio` o `text`:
 ```json
 {
   "image": {"mimeType": "image/jpeg", "base64": "<base64 sin prefijo data:>"},
-  "clients": [{"id": "contacto-local-1", "name": "Leonardo", "aliases": ["Leo"]}]
+  "clients": [{"id": "contacto-local-1", "name": "Cliente de prueba A", "aliases": ["Demo A"]}]
 }
 ```
 
@@ -24,11 +24,11 @@ Ejemplo de respuesta (IDs ficticios):
   "unidad": "pesos_enteros",
   "requiere_confirmacion": true,
   "clientes": [{
-    "cliente": "Leo",
+    "cliente": "Demo A",
     "cliente_requiere_revision": false,
     "coincidencia": {
       "estado": "coincidencia_exacta",
-      "candidatos": [{"id": "contacto-local-1", "name": "Leonardo"}]
+      "candidatos": [{"id": "contacto-local-1", "name": "Cliente de prueba A"}]
     },
     "operaciones": [{
       "tipo": "cargo",
@@ -47,7 +47,7 @@ Ejemplo de respuesta (IDs ficticios):
 
 `cliente`, `referencia`, `detalle` e `importe` pueden ser `null`. El modelo devuelve importes positivos enteros; el servidor resta los de tipo `pago`. No acepta el tipo `total`: la IA debe excluir subtotales y totales de los movimientos. Un saldo anterior se suma una sola vez. Más de un saldo anterior, operaciones dudosas/nulas, ninguna operación, advertencias de la hoja o un total fuera de 0..999999999 dejan `total_calculado=null`.
 
-`coincidencia.estado`: `coincidencia_exacta`, `ambiguo` o `sin_coincidencia`. Se normalizan tildes, mayúsculas y separadores. No hay coincidencia difusa: agregar apodos explícitos para vincular “Leo” con “Leonardo”. Los candidatos siempre requieren confirmación. Varios bloques de un mismo cliente no se fusionan automáticamente.
+`coincidencia.estado`: `coincidencia_exacta`, `ambiguo` o `sin_coincidencia`. Se normalizan tildes, mayúsculas y separadores. No hay coincidencia difusa: agregar apodos explícitos para vincular “Demo A” con “Cliente de prueba A”. Los candidatos siempre requieren confirmación. Varios bloques de un mismo cliente no se fusionan automáticamente.
 
 La app debe mostrar una revisión aun con `cliente_requiere_revision=false` y operaciones sin dudas: esas banderas reflejan lo informado por IA, no una certeza. `requiere_revision=true` y `requiere_confirmacion=true` son obligatorios en la salida.
 

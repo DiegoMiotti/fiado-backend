@@ -14,18 +14,18 @@ const token = 'a'.repeat(43);
 const hash = createHash('sha256').update(token).digest('hex');
 const config = (extra = {}) => loadConfig({ APP_TOKENS_JSON: JSON.stringify({ diego: hash }), AI_API_KEY: 'fake', AI_VISION_ENABLED: 'true', ...extra });
 const op = (importe = 13000, extra = {}) => ({ tipo: 'cargo', referencia: 'lunes tarde', detalle: null, importe, requiere_revision: false, ...extra });
-const data = (ops = [op()], extra = {}) => ({ clientes: [{ cliente: 'Leo', cliente_requiere_revision: false, operaciones: ops }], advertencias: [], ...extra });
+const data = (ops = [op()], extra = {}) => ({ clientes: [{ cliente: 'Demo A', cliente_requiere_revision: false, operaciones: ops }], advertencias: [], ...extra });
 async function app(t, deps = {}, cfg = config()) {
   const server = createServer(createHandler(cfg, { provider: { extract: async () => data() }, reserve: async () => {}, ...deps }));
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }));
-  return (body = { text: 'Leo 13000' }, headers = {}, path = '/api/v1/readings', method = 'POST') => fetch(`http://127.0.0.1:${server.address().port}` + path, {
+  return (body = { text: 'Demo A 13000' }, headers = {}, path = '/api/v1/readings', method = 'POST') => fetch(`http://127.0.0.1:${server.address().port}` + path, {
     method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...headers }, ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
   });
 }
 test('HTTP: lectura, coincidencia y confirmación obligatoria', async t => {
   const request = await app(t);
-  const response = await request({ text: 'Leo 13.000', clients: [{ id: '1', name: 'Leonardo', aliases: ['Leo'] }] });
+  const response = await request({ text: 'Demo A 13.000', clients: [{ id: '1', name: 'Cliente de prueba A', aliases: ['Demo A'] }] });
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
   const result = await response.json(); assert.equal(result.clientes[0].total_calculado, 13000);
   assert.equal(result.clientes[0].coincidencia.candidatos[0].id, '1'); assert.equal(result.requiere_confirmacion, true);
@@ -67,15 +67,15 @@ test('Resultado: esquema y montos inválidos se rechazan', () => {
   for (const d of [{}, data([op('13.000')]), data([op(-1)]), data([op(0)]), data([op(1.5)]), data([op(1000000000)]), data([op(1, { tipo: 'total' })]), data([op()], { total: 999 })]) assert.throws(() => buildResult(d), e => e.code === 'AI_INVALID_RESPONSE');
 });
 test('Clientes: homónimos y nombres desconocidos no se seleccionan', () => {
-  const match = buildResult(data(), [{ id: 'a', name: 'Léo' }, { id: 'b', name: 'LEO' }]).clientes[0].coincidencia;
+  const match = buildResult(data(), [{ id: 'a', name: 'Démo A' }, { id: 'b', name: 'DEMO A' }]).clientes[0].coincidencia;
   assert.equal(match.estado, 'ambiguo'); assert.equal(match.candidatos.length, 2);
-  assert.equal(buildResult(data(), [{ id: 'c', name: 'Leonardo' }]).clientes[0].coincidencia.estado, 'sin_coincidencia');
+  assert.equal(buildResult(data(), [{ id: 'c', name: 'Cliente de prueba A' }]).clientes[0].coincidencia.estado, 'sin_coincidencia');
 });
 test('Imagen: firma, base64, tamaño y IDs repetidos', () => {
   assert.throws(() => validateRequest({ image: { mimeType: 'image/png', base64: Buffer.from('not png').toString('base64') } }));
   assert.throws(() => validateRequest({ image: { mimeType: 'image/png', base64: '???=' } }));
   assert.throws(() => validateRequest({ image: { mimeType: 'image/png', base64: 'a'.repeat(Math.ceil(MAX_IMAGE / 3) * 4 + 4) } }), e => e.status === 413);
-  assert.throws(() => validateRequest({ text: 'x', clients: [{ id: '1', name: 'Leo' }, { id: '1', name: 'Leo' }] }));
+  assert.throws(() => validateRequest({ text: 'x', clients: [{ id: '1', name: 'Demo A' }, { id: '1', name: 'Demo A' }] }));
 });
 test('Cuota: mensual compartida y cambio de mes argentino', async () => {
   let date = new Date('2026-11-01T01:00:00Z');

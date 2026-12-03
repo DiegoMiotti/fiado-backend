@@ -12,7 +12,7 @@ const token = 'a'.repeat(43);
 const cfg = extra => loadConfig({ APP_TOKENS_JSON: JSON.stringify({ test: createHash('sha256').update(token).digest('hex') }),
   AUDIO_API_KEY: 'fake-audio-key', AUDIO_MODEL: 'test-model', ...extra });
 const audio = { mimeType: 'audio/mp4', base64: Buffer.from('0000ftypM4A 0000').toString('base64') };
-const data = { clientes: [{ cliente: 'Leo', cliente_requiere_revision: false, operaciones: [
+const data = { clientes: [{ cliente: 'Demo A', cliente_requiere_revision: false, operaciones: [
   { tipo: 'cargo', referencia: null, detalle: 'cerveza', importe: 4000, requiere_revision: false },
   { tipo: 'cargo', referencia: null, detalle: 'salchichas', importe: 300, requiere_revision: false },
 ] }], advertencias: [] };
@@ -147,7 +147,7 @@ test('Fotos y texto siguen usando Chat Completions, incluso sin audio configurad
     return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(data) } }] });
   });
   await provider.extract({ image: { mimeType: 'image/jpeg', base64: '/9j/' } });
-  await provider.extract({ text: 'Leo 4300' });
+  await provider.extract({ text: 'Demo A 4300' });
   assert.equal(calls.length, 2);
   assert.ok(calls.every(call => call.url.endsWith('/chat/completions')));
   assert.equal(calls[0].body.messages[1].content[1].image_url.url, 'data:image/jpeg;base64,/9j/');

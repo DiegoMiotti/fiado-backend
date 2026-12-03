@@ -2,6 +2,7 @@
   "name": "fiado-backend",
   "version": "0.2.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "API privada de lectura de fiados manuscritos para Fiado Android",
   "engines": {
